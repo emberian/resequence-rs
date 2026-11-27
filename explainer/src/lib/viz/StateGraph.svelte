@@ -35,7 +35,7 @@
     { from: LifecycleState.Prebirth, to: LifecycleState.Born, label: 'wave reaches' },
     { from: LifecycleState.Born, to: LifecycleState.Chronoporting, label: 'chronoport()' },
     { from: LifecycleState.Born, to: LifecycleState.Dead, label: 'destroy()' },
-    { from: LifecycleState.Chronoporting, to: LifecycleState.Dead, label: 'departure' },
+    { from: LifecycleState.Chronoporting, to: LifecycleState.Dead, label: 'destroy()' },
   ];
 
   const stateRadius = 35;

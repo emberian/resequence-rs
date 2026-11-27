@@ -196,9 +196,9 @@
     <div class="insight">
       <div class="insight-label">Key Insight</div>
       <p>
-        Chronoport creates <strong>duplicates</strong>, not teleportation. The original entity
-        stays at its departure time (marked Chronoporting→Dead), while a copy appears at the
-        destination. They share a NameId, linking them as the "same" entity across time.
+        In the Rust model, a successful chronoport adds a <strong>duplicate</strong> with
+        the same NameId. The source receives a Chronoporting event at departure. The
+        copy’s first event carries the source’s latest stored payload at target plus one.
       </p>
     </div>
   </div>

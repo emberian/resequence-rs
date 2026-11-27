@@ -1,13 +1,12 @@
 //! # Resequence
 //!
-//! A time-travel simulation engine based on patterns reverse-engineered from
-//! Achron's Resequence engine (2011). This crate preserves the intellectual heritage
-//! of Achron's innovative time manipulation mechanics for future game development
-//! and research.
+//! A Rust simulation of timestamped entity histories, linked temporal copies
+//! and moving observers, inspired by Achron's Resequence engine (2011).
+//! The repository README gives the archive evidence for each correspondence.
 //!
 //! ## Design Patterns
 //!
-//! The engine implements four core patterns from the original:
+//! The Rust model has four main components:
 //!
 //! ### Pattern 1: Event-Linked Entities
 //!
@@ -28,13 +27,13 @@
 //!
 //! ### Pattern 4: Sorted Wave Processing with Propagation
 //!
-//! Timewaves are sorted by position each tick. Earlier waves propagate state
-//! changes to later waves, ensuring causal consistency. Entity view caches
-//! maintain what each wave "sees" for efficient lookups.
+//! Each update orders waves by position and refreshes their caches of event
+//! timestamps. Adjacent waves can share newer cached timestamps on a crossing.
+//! State queries read the common timeline at the wave's position.
 //!
 //! ## Lifecycle States
 //!
-//! Entities transition through lifecycle states matching the original engine:
+//! The Rust event history uses these lifecycle states:
 //!
 //! - `Unborn`: Empty slot or not yet scheduled
 //! - `Prebirth`: Scheduled to appear (e.g., destination of chronoport)
@@ -42,7 +41,8 @@
 //! - `Chronoporting`: Mid-time-travel
 //! - `Dead`: Destroyed
 //!
-//! Prebirth entities automatically transition to Born when a timewave reaches them.
+//! Wave processing inserts a Born event for eligible Prebirth entities. At an
+//! equal timestamp the older event retains precedence in historical queries.
 //!
 //! ## Time Window Constraints
 //!
@@ -73,7 +73,7 @@
 //!     engine.tick();
 //! }
 //!
-//! // Time travel! Create a duplicate at t=5
+//! // Target tick 5; the duplicate's first event is at tick 6
 //! engine.chronoport(unit, 5).unwrap();
 //!
 //! // Now there are two linked copies of the unit
@@ -105,7 +105,7 @@ use std::collections::HashMap;
 /// Simulation tick (discrete time unit)
 pub type Tick = u64;
 
-/// Entity lifecycle state (matches original engine's high-nibble flags)
+/// Lifecycle marker stored on an event in the Rust model
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum LifecycleState {
@@ -198,13 +198,13 @@ impl<S: EntityState> Engine<S> {
 
     /// Execute a chronoport (time travel) for an entity
     ///
-    /// This creates a temporal duplicate at the target time, linked via
-    /// the same-name system for paradox detection.
+    /// The duplicate's first event is at `target_tick + 1`. See
+    /// [`Timeline::chronoport`] for payload and lifecycle semantics.
     pub fn chronoport(&mut self, id: EntityId, target_tick: Tick) -> Result<EntityId> {
         self.timeline.chronoport(id, self.current_tick, target_tick)
     }
 
-    /// Get all entities with the same "name" (temporal duplicates)
+    /// Return the linked group including the caller, or an empty list for an unlinked name.
     pub fn get_same_name_entities(&self, id: EntityId) -> Vec<EntityId> {
         self.timeline.get_same_name_entities(id)
     }
@@ -249,12 +249,11 @@ impl<S: EntityState> Engine<S> {
 
     /// Advance the simulation by multiple ticks
     ///
-    /// This implements the core timewave processing loop from the original engine:
     /// 1. Advance each wave by delta ticks
-    /// 2. Sort waves by position (bubble sort in original, stable sort here)
+    /// 2. Sort waves by their resulting position
     /// 3. Link waves in chain (prev/next pointers)
     /// 4. Activate prebirth entities when waves reach them
-    /// 5. Propagate events between waves (earlier affects later)
+    /// 5. Refresh event timestamp caches and copy newer entries on a crossing
     /// 6. Clear dirty flags after sync
     pub fn tick_by(&mut self, delta: u64) {
         self.current_tick += delta;
@@ -270,11 +269,10 @@ impl<S: EntityState> Engine<S> {
         }
 
         // 2. Sort waves by position for proper event propagation
-        // Original uses bubble sort which is stable for nearly-sorted data
         let mut sorted: Vec<TimewaveId> = wave_ids;
         sorted.sort_by_key(|id| self.timewaves.get(id).map(|w| w.position).unwrap_or(0));
 
-        // 3. Link waves in chain (from original FUN_0040ba40)
+        // 3. Link neighboring waves in position order
         self.link_wave_chain(&sorted);
 
         // 4. Activate prebirth entities for each wave's position
@@ -371,10 +369,8 @@ impl<S: EntityState> Engine<S> {
         }
     }
 
-    /// Propagate entity state from earlier wave to later wave
-    ///
-    /// From original engine FUN_00412950: when a wave passes another,
-    /// it inherits entity views and command queues from the passed wave.
+    /// Copy missing or newer cached timestamps from the adjacent earlier wave when
+    /// the later wave advances across the earlier wave's current position.
     fn propagate_between_waves(&mut self, earlier_id: TimewaveId, later_id: TimewaveId) {
         // Get positions to check if propagation needed
         let (earlier_pos, later_pos, later_prev_pos) = {
@@ -425,7 +421,7 @@ impl<S: EntityState> Engine<S> {
         }
     }
 
-    /// Get an entity's state as seen by a specific timewave
+    /// Look up the entity's event in the timeline at the wave's current position
     pub fn get_state_at_wave(&self, id: EntityId, wave_id: TimewaveId) -> Option<&Event<S>> {
         let wave = self.timewaves.get(&wave_id)?;
         self.timeline.get_event_at(id, wave.position)

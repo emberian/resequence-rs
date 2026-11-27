@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 /// The timeline stores all entity state across time
 ///
-/// This implements the core data structure from the original engine:
+/// The timeline keeps:
 /// - Entities stored with their event histories
 /// - Same-name groups for linking temporal duplicates
 /// - Time window constraints for chronoport validation
@@ -25,17 +25,17 @@ pub struct Timeline<S: EntityState> {
     /// Maximum entities allowed
     max_entities: usize,
     /// How far back in time chronoport can travel (relative to current tick)
-    /// None means unlimited. From original engine: windowSize at offset 0x140008
+    /// None means unlimited.
     pub window_past: Option<Tick>,
     /// How far forward in time chronoport can travel (relative to current tick)
-    /// None means unlimited. From original engine: windowOffset at offset 0x140010
+    /// None means unlimited.
     pub window_future: Option<Tick>,
 }
 
 impl<S: EntityState> Timeline<S> {
     /// Create a new timeline with default capacity
     pub fn new() -> Self {
-        Self::with_capacity(0x10000) // 64K entities like original
+        Self::with_capacity(0x10000)
     }
 
     /// Create a timeline with custom capacity
@@ -127,8 +127,9 @@ impl<S: EntityState> Timeline<S> {
 
     /// Execute a chronoport (time travel)
     ///
-    /// This creates a temporal duplicate at the target time, linked via
-    /// the same-name system for paradox detection.
+    /// A successful call gives one fresh entity the source's name and latest stored
+    /// payload. Its first event is `Prebirth` at `target_tick + 1`. The source
+    /// receives a `Chronoporting` event at `current_tick`.
     ///
     /// # Time Window Validation
     ///
@@ -170,7 +171,7 @@ impl<S: EntityState> Timeline<S> {
         let source = self.entities.get(&id).ok_or(Error::EntityNotFound(id))?;
         let name_id = source.name_id;
 
-        // Get current state to copy
+        // Copy the latest stored payload, which can be dated after departure
         let source_event = source
             .latest_event()
             .ok_or(Error::InvalidEntityState(id))?;
@@ -193,7 +194,7 @@ impl<S: EntityState> Timeline<S> {
         Ok(new_id)
     }
 
-    /// Get all entities with the same name (temporal duplicates)
+    /// Return the indexed group, including the caller. Unlinked names return an empty list.
     pub fn get_same_name_entities(&self, id: EntityId) -> Vec<EntityId> {
         let Some(entity) = self.entities.get(&id) else {
             return vec![];
@@ -205,7 +206,8 @@ impl<S: EntityState> Timeline<S> {
             .unwrap_or_default()
     }
 
-    /// Get the next entity with the same name (Rescript VM opcode 0x36)
+    /// Return the next linked ID in insertion order, or `None` at the end.
+    /// The historical Rescript command maintained a cursor across calls.
     pub fn get_next_same_name(&self, id: EntityId) -> Option<EntityId> {
         let entity = self.entities.get(&id)?;
         let group = self.same_name_groups.get(&entity.name_id)?;
@@ -242,7 +244,6 @@ impl<S: EntityState> Timeline<S> {
     /// Activate all prebirth entities that should become active at or before the given tick
     ///
     /// This transitions entities from Prebirth → Born when a timewave reaches them.
-    /// In the original engine, this happens during timewave processing.
     pub fn activate_prebirth_entities(&mut self, tick: Tick) {
         // Collect IDs that need activation first (to avoid borrow issues)
         let to_activate: Vec<EntityId> = self

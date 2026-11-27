@@ -113,9 +113,8 @@
     <h2>Wave Propagation Deep Dive</h2>
 
     <p>
-      When a faster wave overtakes a slower wave, it inherits the slower wave's view
-      of entities. This maintains causal consistency—you can't un-see something
-      that a slower observer already saw.
+      Watch the cached event timestamp for each wave as it moves. On a crossing,
+      the faster wave checks whether the other wave has a newer entry to copy.
     </p>
 
     <div class="viz-container">
@@ -225,7 +224,7 @@
 
       {#if propagationHappened}
         <div class="propagation-alert">
-          Propagation occurred! Fast wave inherited Slow wave's view.
+          Crossing detected. Fast checked Slow’s cached timestamp.
         </div>
       {/if}
     </div>
@@ -235,17 +234,17 @@
       <ol>
         <li>Slow wave (0.5x) starts ahead at t=5, Fast wave (2x) starts behind at t=3</li>
         <li>Fast wave catches up due to higher speed</li>
-        <li>When Fast passes Slow, it inherits Slow's view of the entity</li>
-        <li>Both waves now see the same event (consistency maintained)</li>
+        <li>Fast reads the move event at t=4 before it passes Slow</li>
+        <li>At the crossing both caches already contain t=4, so the transfer changes neither</li>
       </ol>
     </div>
 
     <div class="insight">
       <div class="insight-label">Key Insight</div>
       <p>
-        Propagation prevents causality violations. If a slower wave has already observed
-        an entity change, faster waves that pass it must also see that change. This
-        ensures all observers eventually agree on what happened.
+        The crossing compares timestamps. Both waves can discover the same event
+        independently by reading the timeline. In the Rust engine a public wave
+        query reads that timeline at the wave’s current position.
       </p>
     </div>
   </div>

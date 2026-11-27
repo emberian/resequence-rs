@@ -29,7 +29,7 @@
     },
     {
       title: 'Step 4: Activate Prebirth',
-      description: 'When a wave reaches an entity in Prebirth state, that entity transitions to Born. This is how chronoported entities "appear" in time.',
+      description: 'At each wave position, eligible Prebirth entities receive a Born event. Older events at the same tick keep precedence in lookups.',
       code: `for (const wave of sorted) {
   timeline.activatePrebirthEntities(wave.position);
   // Prebirth → Born
@@ -37,7 +37,7 @@
     },
     {
       title: 'Step 5: Propagate Views',
-      description: 'The key causality step. When a faster wave passes a slower wave, it inherits the slower wave\'s view of entities. This ensures consistent observations.',
+      description: 'Refresh the cache at each wave position. On a crossing, copy missing or newer event timestamps from the adjacent earlier wave.',
       code: `for (let i = 1; i < sorted.length; i++) {
   const prev = sorted[i - 1];
   const curr = sorted[i];
@@ -67,9 +67,8 @@
     <h2>The Engine Loop</h2>
 
     <p>
-      Every simulation tick runs through six carefully ordered steps. This loop is
-      the heart of the engine—it advances time, maintains causality, and keeps
-      all observers synchronized.
+      Each Rust engine update advances the waves, visits their resulting
+      positions, and refreshes their event timestamp caches.
     </p>
 
     <div class="main-viz">

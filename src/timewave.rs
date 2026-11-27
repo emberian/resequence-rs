@@ -9,14 +9,10 @@ pub struct TimewaveId(pub u32);
 
 /// A timewave is an execution context moving through time
 ///
-/// From the original engine:
-/// - Each wave has a position (current time) and velocity (speed)
-/// - Waves can move forward, backward, or stay stationary
-/// - Multiple waves can view the same timeline at different times
-///
-/// The wave maintains a cache of entity "views" (which event each entity is at)
-/// for efficient propagation between waves. When waves pass each other,
-/// the faster wave inherits entity views from the slower one.
+/// Each wave tracks its position, speed and cached event timestamps. Waves
+/// can move forward or backward or stay stationary on a shared timeline.
+/// The engine refreshes the cache and may copy newer entries between
+/// adjacent waves. Public state reads query the timeline at the wave's position.
 #[derive(Debug)]
 pub struct Timewave {
     /// Unique identifier
@@ -37,10 +33,8 @@ pub struct Timewave {
     pub needs_sync: bool,
     /// Per-entity event timestamp cache (what event tick this wave "sees" for each entity)
     /// Maps EntityId -> timestamp of the event this wave sees
-    /// From original engine: unitPointers array at offset 0x0044
     entity_views: HashMap<EntityId, Tick>,
     /// Entities modified since last sync
-    /// From original engine: dirtyFlags array at offset 0x40044
     dirty_entities: HashSet<EntityId>,
     /// Previous wave in time-sorted chain (for propagation)
     pub prev_wave: Option<TimewaveId>,
@@ -145,7 +139,6 @@ impl Timewave {
     }
 
     // === Entity View Cache Methods ===
-    // These implement the per-unit event pointer cache from the original engine
 
     /// Update this wave's view of an entity (what event tick it sees)
     pub fn update_entity_view(&mut self, id: EntityId, event_tick: Tick) {

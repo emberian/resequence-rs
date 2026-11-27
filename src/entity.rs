@@ -164,7 +164,6 @@ impl<S: EntityState> Entity<S> {
     /// Activate the entity (transition Prebirth → Born) at the given tick
     ///
     /// This is called when a timewave reaches/passes an entity's prebirth time.
-    /// In the original engine, this transitions units from scheduled to active.
     pub fn activate_at(&mut self, tick: Tick) {
         if let Some(event) = self.get_event_at(tick) {
             if event.lifecycle == LifecycleState::Prebirth {

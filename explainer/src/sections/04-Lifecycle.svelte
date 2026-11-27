@@ -10,7 +10,7 @@
     [LifecycleState.Prebirth]: 'The entity is scheduled to appear—typically as the destination of a chronoport. It exists but isn\'t fully active yet.',
     [LifecycleState.Born]: 'The normal active state. The entity exists, can act, and can be interacted with.',
     [LifecycleState.Chronoporting]: 'The entity is in the middle of time travel. It\'s departing from its current time.',
-    [LifecycleState.Dead]: 'The entity has been destroyed or has completed its chronoport departure. It no longer exists at this time.',
+    [LifecycleState.Dead]: 'A destroy operation has recorded a Dead event for the entity.',
   };
 
   const transitions = [
@@ -19,7 +19,7 @@
     { from: LifecycleState.Prebirth, to: LifecycleState.Born, label: 'when a timewave reaches the entity' },
     { from: LifecycleState.Born, to: LifecycleState.Chronoporting, label: 'chronoport() initiates time travel' },
     { from: LifecycleState.Born, to: LifecycleState.Dead, label: 'destroy() kills the entity' },
-    { from: LifecycleState.Chronoporting, to: LifecycleState.Dead, label: 'after departure completes' },
+    { from: LifecycleState.Chronoporting, to: LifecycleState.Dead, label: 'destroy() records a later death' },
   ];
 
   function handleStateClick(state: LifecycleState) {
@@ -94,8 +94,8 @@
       <div class="insight-label">Key Insight</div>
       <p>
         The <strong>Prebirth</strong> state is crucial for time travel. When you chronoport,
-        the destination entity appears as Prebirth until a timewave reaches it—then it
-        transitions to Born and becomes fully active.
+        the Rust timeline records a Prebirth event at target plus one. A subsequent
+        wave update can add a Born event at the wave’s position.
       </p>
     </div>
   </div>
